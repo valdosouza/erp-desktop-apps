@@ -24,7 +24,20 @@ class AppModule extends Module {
         // Configuração do servidor — página do core, sem módulo dedicado
         ChildRoute(
           '/server-config/',
-          child: (_, __) => const ServerIpPage(),
+          child: (_, __) => ServerIpPage(
+            onUnauthorized: () =>
+                Modular.to.navigate('/client-unauthorized/'),
+          ),
+        ),
+
+        // Cliente não autorizado a usar aplicativos
+        ChildRoute(
+          '/client-unauthorized/',
+          child: (_, __) => const UnauthorizedPage(
+            message: 'Cliente não autorizado a usar Aplicativos',
+            backRoute: '/server-config/',
+            backLabel: 'Trocar Estabelecimento',
+          ),
         ),
 
         // Feature principal do app

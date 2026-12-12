@@ -81,3 +81,7 @@ export 'src/core/di/injection_container.dart';
 
 // Error Handling
 export 'src/core/error/failure.dart';
+
+// ===== SHARED UTILITIES =====
+export 'shared/helpers/local_storage.dart';
+export 'shared/local_storage_key.dart';

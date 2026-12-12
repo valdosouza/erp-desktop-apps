@@ -34,6 +34,8 @@ class _SplashPageState extends State<SplashPage> {
           listener: (context, state) {
             if (state is ServerNotConfiguredState) {
               Modular.to.navigate('/server-config/');
+            } else if (state is ClientNotAuthorizedState) {
+              Modular.to.navigate('/client-unauthorized/');
             } else if (state is AuthorizedState) {
               Modular.to.navigate('/budget/');
             } else if (state is NotAuthorizedState) {

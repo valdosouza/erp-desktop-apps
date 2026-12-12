@@ -12,4 +12,5 @@ class LocalStorageKey {
   static const userLevel = 'user_level';
   static const lastActivityAt = 'last_activity_at';
   static const institution = 'institution';
+  static const cnpj = 'cnpj';
 }

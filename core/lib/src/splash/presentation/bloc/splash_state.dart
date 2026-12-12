@@ -10,3 +10,6 @@ class AuthorizedState extends SplashState {}
 
 /// Sem sessão ativa – redirecionar para login.
 class NotAuthorizedState extends SplashState {}
+
+/// CNPJ do cliente não autorizado a usar aplicativos.
+class ClientNotAuthorizedState extends SplashState {}

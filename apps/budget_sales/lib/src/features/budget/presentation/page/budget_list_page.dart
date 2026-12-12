@@ -74,6 +74,38 @@ class _BudgetListPageState extends State<BudgetListPage> {
     );
   }
 
+  Future<void> _logout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Sair'),
+        content: const Text('Deseja encerrar a sessão?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Sair', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final storage = LocalStorageService.instance;
+    await storage.saveItem(key: LocalStorageKey.token, value: '');
+    await storage.saveItem(key: LocalStorageKey.keepConnected, value: false);
+    await storage.saveItem(key: LocalStorageKey.tbUserId, value: 0);
+    await storage.saveItem(key: LocalStorageKey.salesmanId, value: 0);
+    await storage.saveItem(key: LocalStorageKey.userName, value: '');
+    await storage.saveItem(key: LocalStorageKey.userLevel, value: '');
+
+    if (!mounted) return;
+    Modular.to.navigate('/auth/');
+  }
+
   void _clearFilters() {
     _numberCtrl.clear();
     _customerCtrl.clear();
@@ -213,6 +245,11 @@ class _BudgetListPageState extends State<BudgetListPage> {
               icon: const Icon(Icons.refresh),
               tooltip: 'Atualizar',
               onPressed: _applyFilters,
+            ),
+            IconButton(
+              icon: const Icon(Icons.logout),
+              tooltip: 'Sair',
+              onPressed: _logout,
             ),
           ],
         ),

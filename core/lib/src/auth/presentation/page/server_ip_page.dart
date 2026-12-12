@@ -13,16 +13,21 @@ import 'package:http/http.dart' as http;
 /// Tela de configuração inicial com fluxo em acordeão de 3 etapas.
 /// Cada etapa colapsa ao ser concluída; o usuário pode reabri-la tocando no header.
 class ServerIpPage extends StatefulWidget {
-  const ServerIpPage({super.key});
+  const ServerIpPage({super.key, this.onUnauthorized});
+
+  /// Chamado quando o cliente não está autorizado a usar os aplicativos.
+  /// Se nulo, exibe um SnackBar de erro.
+  final VoidCallback? onUnauthorized;
 
   @override
   State<ServerIpPage> createState() => _ServerIpPageState();
 }
 
 class _Institution {
-  const _Institution({required this.id, required this.fantasyName});
+  const _Institution({required this.id, required this.fantasyName, required this.cnpj});
   final int id;
   final String fantasyName;
+  final String cnpj;
 }
 
 enum _StepState { pending, active, completed }
@@ -50,6 +55,7 @@ class _ServerIpPageState extends State<ServerIpPage> {
 
   // Acordeão: qual etapa está expandida (1, 2 ou 3)
   int _expandedStep = 1;
+  bool _checkingAuthorization = false;
 
   static final _ipRegex = RegExp(
     r'^((25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(25[0-5]|2[0-4]\d|[01]?\d\d?)$',
@@ -174,6 +180,7 @@ class _ServerIpPageState extends State<ServerIpPage> {
               .map((e) => _Institution(
                     id: e['id'] as int,
                     fantasyName: e['fantasyName'] as String,
+                    cnpj: (e['cnpj'] ?? '').toString(),
                   ))
               .toList();
           // Avança automaticamente para a etapa 2
@@ -206,7 +213,12 @@ class _ServerIpPageState extends State<ServerIpPage> {
 
   Future<void> _proceed() async {
     if (_selectedInstitution == null) return;
+
     final ip = _ipController.text.trim();
+    final cnpj = _selectedInstitution!.cnpj;
+
+    // Grava os dados do estabelecimento ANTES de verificar autorização,
+    // garantindo que o Splash use o CNPJ correto na próxima abertura.
     await LocalStorageService.instance
         .saveItem(key: LocalStorageKey.serverIp, value: ip);
     await LocalStorageService.instance.saveItem(
@@ -215,8 +227,55 @@ class _ServerIpPageState extends State<ServerIpPage> {
     await LocalStorageService.instance.saveItem(
         key: LocalStorageKey.tbInstitutionId,
         value: _selectedInstitution!.id.toString());
+    await LocalStorageService.instance.saveItem(
+        key: LocalStorageKey.cnpj,
+        value: cnpj);
+    debugPrint('[proceed] cnpj gravado: $cnpj');
+
     if (!mounted) return;
+
+    // Verifica autorização após gravar
+    if (cnpj.isNotEmpty) {
+      setState(() => _checkingAuthorization = true);
+      final authorized = await _checkUseApps(cnpj);
+      if (!mounted) return;
+      setState(() => _checkingAuthorization = false);
+
+      if (!authorized) {
+        if (widget.onUnauthorized != null) {
+          widget.onUnauthorized!();
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Cliente não autorizado a usar Aplicativos'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        return;
+      }
+    }
+
     Modular.to.navigate('/auth/');
+  }
+
+  Future<bool> _checkUseApps(String cnpj) async {
+    try {
+      final uri = Uri.parse(
+        'https://admdesktop.setesgestao.com.br/cliente/useapps/$cnpj',
+      );
+      debugPrint('[useapps] checking: $uri');
+      final response = await http.get(uri).timeout(const Duration(seconds: 10));
+      debugPrint('[useapps] status=${response.statusCode} body=${response.body}');
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        return data['result'] == true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('[useapps] error: $e');
+      return false;
+    }
   }
 
   // ─── Build principal ──────────────────────────────────────────────────────
@@ -750,7 +809,7 @@ class _ServerIpPageState extends State<ServerIpPage> {
       );
 
   Widget _buildProceedButton() {
-    final enabled = _selectedInstitution != null;
+    final enabled = _selectedInstitution != null && !_checkingAuthorization;
     return AnimatedContainer(
       duration: _animDuration,
       height: 56,
@@ -766,11 +825,19 @@ class _ServerIpPageState extends State<ServerIpPage> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.login_rounded,
-                  color: enabled ? Colors.white : Colors.white38, size: 22),
+              if (_checkingAuthorization)
+                const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: Colors.white70),
+                )
+              else
+                Icon(Icons.login_rounded,
+                    color: enabled ? Colors.white : Colors.white38, size: 22),
               const SizedBox(width: 10),
               Text(
-                'ACESSAR SISTEMA',
+                _checkingAuthorization ? 'Verificando...' : 'ACESSAR SISTEMA',
                 style: TextStyle(
                   color: enabled ? Colors.white : Colors.white38,
                   letterSpacing: 1.5,
